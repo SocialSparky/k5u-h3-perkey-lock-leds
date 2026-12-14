@@ -323,12 +323,7 @@ if (transport == ZMK_TRANSPORT_USB) {
     hc595_write_byte(0xFF);
     return;
 }
-uint8_t out_595 = 0;
-if (transport == ZMK_TRANSPORT_PPT || (k5u_wireless_bits & BIT(1))) {
-    out_595 |= BIT(1);
-} else if (transport == ZMK_TRANSPORT_BLE || (k5u_wireless_bits & BIT(2))) {
-    out_595 |= BIT(2);
-}
+uint8_t out_595 = 0; /* Keep 2.4G and BT bezel LEDs off */
 #if (DT_NODE_HAS_STATUS(DT_NODELABEL(pwr_ctrl), okay))
 if (out_595 != 0) {
     gpio_pin_set_dt(&led_pwr_ctrl, 1);
