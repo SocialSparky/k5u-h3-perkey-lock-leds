@@ -4,8 +4,8 @@
 
 #define RGB_MATRIX_LED_COUNT (108)
 
-// #define CAPS_LOCK_INDEX 58
-// #define NUM_LOCK_INDEX  33
+#define CAPS_LOCK_INDEX 58
+#define NUM_LOCK_INDEX  33
 #define BT1_LED_INDEX   17
 #define BT2_LED_INDEX   18
 #define BT3_LED_INDEX   19

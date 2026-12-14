@@ -266,6 +266,7 @@
 		status = "okay";
 	};   
 
+    /* 74HC595 shift register: active-low outputs; BIT(3)=NumLock, BIT(4)=CapsLock, BIT(1)=2.4G, BIT(2)=BT */
     hc_595 {
         compatible = "gpio-leds";
         clk_595: clk_595 {     //1.clk：UP data:Down rclk:UP   NG       2.clk：Down data:Down rclk:Down   NG      3.clk：UP data:UP rclk:UP   NG

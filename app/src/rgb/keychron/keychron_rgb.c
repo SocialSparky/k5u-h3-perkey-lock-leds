@@ -1,3 +1,5 @@
+#include <stdint.h>
+#include <zmk/activity.h>
 /* Copyright 2024 @ Keychron (https://www.keychron.com)
  *
  * This program is free software: you can redistribute it and/or modify
@@ -412,6 +414,9 @@ void kc_rgb_matrix_rx(uint8_t *data, uint8_t length) {
 
 void os_state_indicate(void) {
 
+    if (zmk_activity_get_state() != ZMK_ACTIVITY_ACTIVE) {
+        return;
+    }
     RGB rgb = hsv_to_rgb(os_ind_cfg.hsv);
 
 #if defined(NUM_LOCK_INDEX)

@@ -124,6 +124,9 @@ void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
     } break;
 
     case USB_DC_RESUME: {
+        if (usb_configured && zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB) {
+            keyboad_led_set_onoff(led_backup_state);
+        }
 #ifdef CONFIG_ENABLE_WIN_LOCK_INDICATOR
         winlock_led_set();
 #endif

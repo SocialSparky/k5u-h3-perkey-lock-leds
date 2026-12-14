@@ -1,3 +1,5 @@
+#include <stdint.h>
+#include <zmk/activity.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/device.h>
@@ -682,6 +684,9 @@ SYS_INIT(zmk_rgb_matrix_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
 #ifndef CONFIG_KEYCHRON_RGB_ENABLE
 void os_state_indicate(void) {
 
+    if (zmk_activity_get_state() != ZMK_ACTIVITY_ACTIVE) {
+        return;
+    }
     RGB rgb = {0xff, 0xff, 0xff};
 
 #if defined(NUM_LOCK_INDEX)

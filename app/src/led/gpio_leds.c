@@ -329,12 +329,6 @@ if (transport == ZMK_TRANSPORT_PPT || (k5u_wireless_bits & BIT(1))) {
 } else if (transport == ZMK_TRANSPORT_BLE || (k5u_wireless_bits & BIT(2))) {
     out_595 |= BIT(2);
 }
-if (caps) {
-    out_595 |= BIT(3);
-}
-if (num) {
-    out_595 |= BIT(4);
-}
 #if (DT_NODE_HAS_STATUS(DT_NODELABEL(pwr_ctrl), okay))
 if (out_595 != 0) {
     gpio_pin_set_dt(&led_pwr_ctrl, 1);
@@ -910,7 +904,7 @@ uint8_t keyboad_gpio_led_set_onoff(uint8_t led_state) {
 #if DT_NODE_EXISTS(DT_NODELABEL(clk_595)) && \
     DT_NODE_EXISTS(DT_NODELABEL(data_595)) && \
     DT_NODE_EXISTS(DT_NODELABEL(rclk_595))
-    handled = 1;
+    return 0;
 #endif
     if (led_indicator_state.power_on)
         return 1;

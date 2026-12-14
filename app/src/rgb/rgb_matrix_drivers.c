@@ -669,7 +669,8 @@ void zmk_rgb_sleep(void) {
 #ifdef CAPS_LOCK_INDEX
     check_bit.caps_lock = 1;
 #endif
-    if ((keyboard_get_led_state().raw & check_bit.raw) == 0) {
+    if ((zmk_activity_get_state() != ZMK_ACTIVITY_ACTIVE) ||
+        ((keyboard_get_led_state().raw & check_bit.raw) == 0)) {
         led_strip_update_channels(rgb_matrix_device, NULL, 0xff); // sleep all;
         rgb_enable_dlps = true;
     } else {
