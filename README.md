@@ -26,3 +26,11 @@ Download prebuilt `.bin` files (with Realtek MP header pre-applied) from the [Re
 ## Upstream
 
 Forked from [Keychron/zmk](https://github.com/Keychron/zmk) and licensed under the MIT License.
+
+## How to Flash
+
+1. Download either `k5u-ansi-perkey-leds-with-bezel.bin` or `k5u-ansi-perkey-leds-no-bezel.bin` from the [Releases](https://github.com/SocialSparky/k5u-h3-perkey-lock-leds/releases) page.
+2. **Unplug the 2.4GHz wireless dongle** from your computer, set the keyboard's mode switch to **Cable (Wired)**, and connect it directly via USB-C.
+3. Open [Keychron Launcher](https://launcher.keychron.com/) in a WebHID-compatible browser (Chrome, Edge, or Brave) and connect the keyboard.
+4. Go to **Firmware Update → Custom Firmware**, select the downloaded `.bin` file, and start the flash.
+5. Wait for the progress bar to reach 100% and for the keyboard to reboot automatically before unplugging.
