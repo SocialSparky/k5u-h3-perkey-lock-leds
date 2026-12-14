@@ -14,6 +14,9 @@
 #include <zmk/events/led_state_changed.h>
 #include <zmk/event_manager.h>
 #include <zmk/endpoints.h>
+#include <zmk/events/endpoint_changed.h>
+#include <zmk/events/activity_state_changed.h>
+#include <zmk/events/ppt_conn_state_changed.h>
 #include <zephyr/logging/log.h>
 #if CONFIG_LED_STRIP
 #include "../rgb/rgb_matrix.h"
@@ -253,6 +256,7 @@ static void work_handler(struct k_work *work) {
     }
 }
 
+static void k5u_sync_hc595_leds(void);
 static void led_update(struct led *led) {
     k_work_cancel_delayable(&led->work);
 
@@ -275,8 +279,143 @@ static void led_update(struct led *led) {
             k_work_reschedule(&led->work, K_MSEC(next_delay));
     } else {
         LOG_WRN("LED effect with no effect");
-    }
+    }    k5u_sync_hc595_leds();
 }
+
+/*
+ * Keychron K5 Ultra (ANSI) 74HC595 indicator shift-register notes:
+ * - Pins: clk_595 (P2_4), data_595 (P1_2), rclk_595 (P3_1)
+ * - Polarity: active-low outputs (0 = LED ON, 1 = LED OFF; ~out_595 inverts mask)
+ * - Bit map (Q0..Q7):
+ *     BIT(0): no lock/indicator effect in testing
+ *     BIT(1): 2.4G indicator (green)
+ *     BIT(2): BT indicator (blue, shared 2.4G/BT indicator)
+ *     BIT(3): Caps Lock indicator
+ *     BIT(4): Num Lock indicator
+ *     BIT(5)..BIT(7): no visual lock-LED effect in testing
+ */
+static bool k5u_is_hardwired_usb(void) {
+    return zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB;
+}
+
+static uint8_t k5u_wireless_bits = 0;
+
+static bool hc595_ready = false;
+extern enum zmk_transport get_current_transport(void);
+static void hc595_write_byte(uint8_t val);
+static void k5u_sync_hc595_leds(void) {
+#if DT_NODE_EXISTS(DT_NODELABEL(clk_595)) && \
+DT_NODE_EXISTS(DT_NODELABEL(data_595)) && \
+DT_NODE_EXISTS(DT_NODELABEL(rclk_595))
+if (!hc595_ready) {
+    return;
+}
+keyboard_led_state = keyboard_get_led_state().raw;
+uint8_t num = keyboard_led_state & 0x01;
+uint8_t caps = keyboard_led_state & 0x02;
+enum zmk_transport transport = get_current_transport();
+if (transport != ZMK_TRANSPORT_USB &&
+    transport != ZMK_TRANSPORT_PPT &&
+    transport != ZMK_TRANSPORT_BLE) {
+    transport = zmk_endpoints_selected().transport;
+}
+if (transport == ZMK_TRANSPORT_USB) {
+    hc595_write_byte(0xFF);
+    return;
+}
+uint8_t out_595 = 0;
+if (transport == ZMK_TRANSPORT_PPT || (k5u_wireless_bits & BIT(1))) {
+    out_595 |= BIT(1);
+} else if (transport == ZMK_TRANSPORT_BLE || (k5u_wireless_bits & BIT(2))) {
+    out_595 |= BIT(2);
+}
+if (caps) {
+    out_595 |= BIT(3);
+}
+if (num) {
+    out_595 |= BIT(4);
+}
+#if (DT_NODE_HAS_STATUS(DT_NODELABEL(pwr_ctrl), okay))
+if (out_595 != 0) {
+    gpio_pin_set_dt(&led_pwr_ctrl, 1);
+}
+#endif
+hc595_write_byte((uint8_t)(~out_595));
+#endif
+}
+
+static int k5u_endpoint_listener(const zmk_event_t *eh) {
+    k5u_sync_hc595_leds();
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+static ZMK_LISTENER(k5u_hc595_endpoint, k5u_endpoint_listener);
+static ZMK_SUBSCRIPTION(k5u_hc595_endpoint, zmk_endpoint_changed);
+static ZMK_SUBSCRIPTION(k5u_hc595_endpoint, zmk_ppt_conn_state_changed);
+
+static int k5u_activity_listener(const zmk_event_t *eh) {
+    const struct zmk_activity_state_changed *ev = as_zmk_activity_state_changed(eh);
+    if (ev == NULL) {
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+    if (ev->state == ZMK_ACTIVITY_ACTIVE) {
+        k5u_sync_hc595_leds();
+    } else {
+        leds_pwroff();
+    }
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+static ZMK_LISTENER(k5u_hc595_activity, k5u_activity_listener);
+static ZMK_SUBSCRIPTION(k5u_hc595_activity, zmk_activity_state_changed);
+
+
+
+
+#if DT_NODE_EXISTS(DT_NODELABEL(clk_595)) && \
+    DT_NODE_EXISTS(DT_NODELABEL(data_595)) && \
+    DT_NODE_EXISTS(DT_NODELABEL(rclk_595))
+static const struct gpio_dt_spec hc595_clk = GPIO_DT_SPEC_GET(DT_NODELABEL(clk_595), gpios);
+static const struct gpio_dt_spec hc595_data = GPIO_DT_SPEC_GET(DT_NODELABEL(data_595), gpios);
+static const struct gpio_dt_spec hc595_rclk = GPIO_DT_SPEC_GET(DT_NODELABEL(rclk_595), gpios);
+
+static void hc595_write_byte(uint8_t val) {
+    if (!hc595_ready) {
+        return;
+    }
+    gpio_pin_set_dt(&hc595_rclk, 0);
+    k_busy_wait(2);
+    for (int i = 7; i >= 0; i--) {
+        gpio_pin_set_dt(&hc595_clk, 0);
+        gpio_pin_set_dt(&hc595_data, (val >> i) & 0x01);
+        k_busy_wait(2);
+        gpio_pin_set_dt(&hc595_clk, 1);
+        k_busy_wait(2);
+    }
+    gpio_pin_set_dt(&hc595_clk, 0);
+    k_busy_wait(2);
+    gpio_pin_set_dt(&hc595_rclk, 1);
+    k_busy_wait(2);
+    gpio_pin_set_dt(&hc595_rclk, 0);
+    k_busy_wait(2);
+}
+
+static void hc595_init_pins(void) {
+    if (!device_is_ready(hc595_clk.port) ||
+        !device_is_ready(hc595_data.port) ||
+        !device_is_ready(hc595_rclk.port)) {
+        LOG_ERR("595 GPIO ports not ready");
+        return;
+    }
+    gpio_pin_configure_dt(&hc595_clk, GPIO_OUTPUT_INACTIVE);
+    gpio_pin_configure_dt(&hc595_data, GPIO_OUTPUT_INACTIVE);
+    gpio_pin_configure_dt(&hc595_rclk, GPIO_OUTPUT_INACTIVE);
+    hc595_ready = true;
+    LOG_ERR("595 pins ready: clk=%s data=%s rclk=%s",
+            hc595_clk.port->name, hc595_data.port->name, hc595_rclk.port->name);
+    hc595_write_byte(0x00);
+}
+#endif
 
 int leds_init(void) {
     int err = 0;
@@ -375,6 +514,11 @@ int leds_init(void) {
 #endif
     leds_num = index;
     memset(&led_indicator_state, sizeof(led_indicator_state), 0);
+#if DT_NODE_EXISTS(DT_NODELABEL(clk_595)) && \
+    DT_NODE_EXISTS(DT_NODELABEL(data_595)) && \
+    DT_NODE_EXISTS(DT_NODELABEL(rclk_595))
+    hc595_init_pins();
+#endif
     // BUILD_ASSERT(DT_HAS_COMPAT_STATUS_OKAY(DT_DRV_COMPAT) > 0, "No LEDs defined");
 
     for (size_t i = 1; (i < leds_num) && !err; i++) {
@@ -509,6 +653,11 @@ void gpio_led_charge_set_state(uint8_t led_state) {
 extern uint8_t get_battery_level(void);
 
 void leds_pwroff(void) {
+#if DT_NODE_EXISTS(DT_NODELABEL(clk_595)) && \
+    DT_NODE_EXISTS(DT_NODELABEL(data_595)) && \
+    DT_NODE_EXISTS(DT_NODELABEL(rclk_595))
+    hc595_write_byte(0xFF);
+#endif
 #if (DT_NODE_HAS_STATUS(DT_NODELABEL(pwr_ctrl), okay))
     gpio_pin_set_dt(&led_pwr_ctrl, 0);
     LOG_ERR("power off");
@@ -516,6 +665,10 @@ void leds_pwroff(void) {
 }
 
 void gpio_led_blue_set_state(uint8_t led_state, uint8_t index) {
+    k5u_wireless_bits = (led_state == LED_PEER_STATE_DISCONNECTED)
+        ? (uint8_t)(k5u_wireless_bits & ~BIT(2))
+        : (uint8_t)((k5u_wireless_bits & ~BIT(1)) | BIT(2));
+    k5u_sync_hc595_leds();
     if (LED_BLUE == 0)
         return;
     if (bat_is_shutdown())
@@ -571,6 +724,10 @@ void gpio_led_blue_set_state(uint8_t led_state, uint8_t index) {
     led_indicator_state.ble_on = 1;
 }
 void gpio_led_24G_set_state(uint8_t led_state) {
+    k5u_wireless_bits = (led_state == LED_PEER_STATE_DISCONNECTED)
+        ? (uint8_t)(k5u_wireless_bits & ~BIT(1))
+        : (uint8_t)((k5u_wireless_bits & ~BIT(2)) | BIT(1));
+    k5u_sync_hc595_leds();
     if (LED_24G == 0)
         return;
     if (bat_is_shutdown())
@@ -749,11 +906,37 @@ uint8_t keyboad_gpio_led_set_onoff(uint8_t led_state) {
     keyboard_led_state = led_state;
     uint8_t num = led_state & 0x01;
     uint8_t caps = (led_state & 0x02);
+    k5u_sync_hc595_leds();
+#if DT_NODE_EXISTS(DT_NODELABEL(clk_595)) && \
+    DT_NODE_EXISTS(DT_NODELABEL(data_595)) && \
+    DT_NODE_EXISTS(DT_NODELABEL(rclk_595))
+    handled = 1;
+#endif
     if (led_indicator_state.power_on)
         return 1;
     struct led_color color = LED_COLOR(0xff, 0xff, 0xff);
     LOG_DBG("led state:%d,num:%d,caps:%d", led_state, num, caps);
     uint8_t mask = 0;
+    if (k5u_is_hardwired_usb()) {
+        for (size_t i = 1; i < leds_num; i++) {
+            if (i != LED_NUMLOCK && i != LED_CAPSLOCK) {
+                set_off(&leds[i]);
+            }
+        }
+        if (LED_NUMLOCK != 0) {
+            num ? set_color(&leds[LED_NUMLOCK], &color) : set_off(&leds[LED_NUMLOCK]);
+            handled = 1;
+            mask |= 1 << 0;
+        }
+        if (LED_CAPSLOCK != 0) {
+            caps ? set_color(&leds[LED_CAPSLOCK], &color) : set_off(&leds[LED_CAPSLOCK]);
+            handled = 1;
+            mask |= 1 << 1;
+        }
+        led_indicator_state.on_status &= 0x1c;
+        led_indicator_state.on_status |= led_state & mask;
+        return handled ? 1 : 0;
+    }
     if (LED_NUMLOCK != 0) {
         num ? set_color(&leds[LED_NUMLOCK], &color) : set_off(&leds[LED_NUMLOCK]);
         handled = 1;
@@ -776,6 +959,11 @@ uint8_t keyboad_gpio_led_set_onoff(uint8_t led_state) {
 uint8_t gpio_led_is_power_on(void) { return led_indicator_state.power_on; }
 
 SYS_INIT(leds_init, APPLICATION, CONFIG_ZMK_LED_INIT_PRIORITY);
+static int k5u_post_leds_init(void) {
+    k5u_sync_hc595_leds();
+    return 0;
+}
+SYS_INIT(k5u_post_leds_init, APPLICATION, 99);
 
 #ifndef CONFIG_LED_STRIP
 void led_bat_low(void) { gpio_led_bat_low(); }
