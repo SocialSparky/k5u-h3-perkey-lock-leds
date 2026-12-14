@@ -29,8 +29,13 @@ Forked from [Keychron/zmk](https://github.com/Keychron/zmk) and licensed under t
 
 ## How to Flash
 
-1. Download either `k5u-ansi-perkey-leds-with-bezel.bin` or `k5u-ansi-perkey-leds-no-bezel.bin` from the [Releases](https://github.com/SocialSparky/k5u-h3-perkey-lock-leds/releases) page.
-2. **Unplug the 2.4GHz wireless dongle** from your computer, set the keyboard's mode switch to **Cable (Wired)**, and connect it directly via USB-C.
-3. Open [Keychron Launcher](https://launcher.keychron.com/) in a WebHID-compatible browser (Chrome, Edge, or Brave) and connect the keyboard.
-4. Go to **Firmware Update → Custom Firmware**, select the downloaded `.bin` file, and start the flash.
-5. Wait for the progress bar to reach 100% and for the keyboard to reboot automatically before unplugging.
+Keychron Launcher does not support uploading custom `.bin` files for the K5 Ultra 8K, so flashing is done via the included Python HID DFU script (`flash_k5u_h3.py`) on Linux.
+
+1. Download either `k5u-ansi-perkey-leds-with-bezel.bin` or `k5u-ansi-perkey-leds-no-bezel.bin` from the [Releases](https://github.com/SocialSparky/k5u-h3-perkey-lock-leds/releases) page, along with `flash_k5u_h3.py` from this repository.
+2. **Close Keychron Launcher** (if open), **unplug the 2.4GHz wireless dongle**, set the keyboard's mode switch to **Cable (Wired)**, and connect it directly via USB-C.
+3. Run the flasher from a terminal:
+   ~~~bash
+   sudo python3 flash_k5u_h3.py flash k5u-ansi-perkey-leds-with-bezel.bin
+   ~~~
+   *(Replace the filename with `k5u-ansi-perkey-leds-no-bezel.bin` for the no-bezel-LED variant.)*
+4. Wait for `CRC verified OK by device.` and `switch command sent.`—the keyboard will reboot automatically onto the new firmware.
