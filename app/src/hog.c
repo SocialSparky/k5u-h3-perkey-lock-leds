@@ -149,6 +149,8 @@ static ssize_t write_hids_leds_report(struct bt_conn *conn, const struct bt_gatt
                                              .ble = {
                                                  .profile_index = profile,
                                              }};
+    extern void aon_save_hid_leds(uint8_t leds);
+    aon_save_hid_leds(report->leds);
     zmk_hid_indicators_process_report(report, endpoint);
 
     return len;

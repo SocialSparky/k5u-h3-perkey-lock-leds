@@ -357,11 +357,9 @@ void keyboad_led_set_onoff(uint8_t led_state) {
 #endif
 }
 hid_led_t keyboard_get_led_state(void) { return keyboard_led_state; }
-void aon_save_hid_leds(uint8_t leds);
 static int hid_indicator_listener(const zmk_event_t *eh) {
     struct zmk_hid_indicators_changed *indicator = as_zmk_hid_indicators_changed(eh);
     if (indicator) {
-        aon_save_hid_leds(indicator->indicators);
         keyboad_led_set_onoff(indicator->indicators);
     }
     struct zmk_led_state_changed *led = as_zmk_led_state_changed(eh);

@@ -107,6 +107,8 @@ static void out_ready_cb(const struct device *dev) {
             struct zmk_endpoint_instance endpoint = {
                 .transport = ZMK_TRANSPORT_USB,
             };
+            extern void aon_save_hid_leds(uint8_t leds);
+            aon_save_hid_leds(report.body.leds);
             zmk_hid_indicators_process_report(&report.body, endpoint);
         }
     } else if (hid_protocol != HID_PROTOCOL_REPORT) {
@@ -116,6 +118,8 @@ static void out_ready_cb(const struct device *dev) {
             struct zmk_endpoint_instance endpoint = {
                 .transport = ZMK_TRANSPORT_USB,
             };
+            extern void aon_save_hid_leds(uint8_t leds);
+            aon_save_hid_leds(report.body.leds);
             zmk_hid_indicators_process_report(&report.body, endpoint);
         }
     }
@@ -142,6 +146,8 @@ static int set_report_cb(const struct device *dev, struct usb_setup_packet *setu
             struct zmk_endpoint_instance endpoint = {
                 .transport = ZMK_TRANSPORT_USB,
             };
+            extern void aon_save_hid_leds(uint8_t leds);
+            aon_save_hid_leds(report.body.leds);
             zmk_hid_indicators_process_report(&report.body, endpoint);
         }
         break;
@@ -156,7 +162,9 @@ static int set_report_cb(const struct device *dev, struct usb_setup_packet *setu
                 struct zmk_endpoint_instance endpoint = {
                     .transport = ZMK_TRANSPORT_USB,
                 };
-                zmk_hid_indicators_process_report(&report.body, endpoint);
+                extern void aon_save_hid_leds(uint8_t leds);
+            aon_save_hid_leds(report.body.leds);
+            zmk_hid_indicators_process_report(&report.body, endpoint);
             }
         }
         LOG_ERR("Invalid report ID %d requested", setup->wValue & HID_GET_REPORT_ID_MASK);
