@@ -157,6 +157,8 @@ static void ppt_app_receive_msg_cb(uint8_t *p_data, uint16_t len, sync_receive_i
 #endif
             zmk_usb_hid_set_protocol(ppt_usb_state != RF_DONGLE_USB_BOOT_MODE);
         }
+        extern void aon_save_hid_leds(uint8_t leds);
+        aon_save_hid_leds(p_state->f.led);
         struct zmk_hid_led_report_body led_report_body = {
             .leds = p_state->f.led,
         };
@@ -171,6 +173,8 @@ static void ppt_app_receive_msg_cb(uint8_t *p_data, uint16_t len, sync_receive_i
         uint8_t usb_state = p_data[1];
         uint8_t led_state = p_data[2];
         if (led_state) {
+            extern void aon_save_hid_leds(uint8_t leds);
+            aon_save_hid_leds(led_state);
             struct zmk_hid_led_report_body led_report_body = {
                 .leds = led_state,
             };
@@ -230,6 +234,8 @@ static void ppt_app_receive_msg_cb(uint8_t *p_data, uint16_t len, sync_receive_i
     {
         if (p_data[1] == 1 && p_data[2] == 0x07) {
             uint8_t led = p_data[3];
+            extern void aon_save_hid_leds(uint8_t leds);
+            aon_save_hid_leds(led);
             struct zmk_hid_led_report_body led_report_body = {
                 .leds = led,
             };

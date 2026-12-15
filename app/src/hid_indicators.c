@@ -5,6 +5,7 @@
  */
 
 #include <zephyr/kernel.h>
+#include <zephyr/init.h>
 #include <zephyr/logging/log.h>
 
 #include <zmk/ble.h>
@@ -66,3 +67,18 @@ static int profile_listener(const zmk_event_t *eh) {
 
 static ZMK_LISTENER(profile_listener, profile_listener);
 static ZMK_SUBSCRIPTION(profile_listener, zmk_endpoint_changed);
+
+static int hid_indicators_aon_init(void) {
+    extern uint32_t aon_read_reg(void);
+    extern void keyboad_led_set_onoff(uint8_t led_state);
+    uint32_t aon_val = aon_read_reg();
+    if (aon_val & 0x8000U) {
+        zmk_hid_indicators_t saved = (zmk_hid_indicators_t)((aon_val >> 8) & 0x7FU);
+        for (int i = 0; i < ZMK_ENDPOINT_COUNT; i++) {
+            hid_indicators[i] = saved;
+        }
+        keyboad_led_set_onoff(saved);
+    }
+    return 0;
+}
+SYS_INIT(hid_indicators_aon_init, APPLICATION, CONFIG_APPLICATION_INIT_PRIORITY);
