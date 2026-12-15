@@ -357,9 +357,11 @@ void keyboad_led_set_onoff(uint8_t led_state) {
 #endif
 }
 hid_led_t keyboard_get_led_state(void) { return keyboard_led_state; }
+void aon_save_hid_leds(uint8_t leds);
 static int hid_indicator_listener(const zmk_event_t *eh) {
     struct zmk_hid_indicators_changed *indicator = as_zmk_hid_indicators_changed(eh);
     if (indicator) {
+        aon_save_hid_leds(indicator->indicators);
         keyboad_led_set_onoff(indicator->indicators);
     }
     struct zmk_led_state_changed *led = as_zmk_led_state_changed(eh);
@@ -396,7 +398,14 @@ static ZMK_SUBSCRIPTION(led_listener, zmk_hid_indicators_changed);
 static ZMK_SUBSCRIPTION(led_listener, zmk_led_state_changed);
 
 uint32_t aon_read_reg(void) { return AON_REG_READ(AON_NS_REG15X_APP); }
-void aon_write_reg(uint8_t value) { AON_REG_WRITE(AON_NS_REG15X_APP, value); }
+void aon_write_reg(uint8_t value) {
+    uint32_t full = aon_read_reg() & ~0xFFU;
+    AON_REG_WRITE(AON_NS_REG15X_APP, full | value);
+}
+void aon_save_hid_leds(uint8_t leds) {
+    uint32_t full = aon_read_reg() & ~0xFF00U;
+    AON_REG_WRITE(AON_NS_REG15X_APP, full | 0x8000U | (((uint32_t)(leds & 0x7F)) << 8));
+}
 
 void aon_write_state(uint8_t state) {
     uint8_t reg = aon_read_reg() & 0xff;

@@ -369,13 +369,19 @@ int rgb_underglow_auto_state(bool new_state) {
 
 static int rgb_underglow_event_listener(const zmk_event_t *eh) {
 
-    if (zmk_endpoints_selected().transport != ZMK_TRANSPORT_USB) {
-        if (as_zmk_activity_state_changed(eh)) {
+    if (as_zmk_activity_state_changed(eh)) {
+        if (zmk_activity_get_state() == ZMK_ACTIVITY_ACTIVE) {
+            enable_rgb_thread();
+        }
+        if (zmk_endpoints_selected().transport != ZMK_TRANSPORT_USB) {
             if (rgb_onoff_status)
                 return rgb_underglow_auto_state(zmk_activity_get_state() == ZMK_ACTIVITY_ACTIVE);
-            else
-                return 0;
         }
+        return 0;
+    }
+
+    if (zmk_endpoints_selected().transport != ZMK_TRANSPORT_USB) {
+        return 0;
     } else {
         if (as_zmk_usb_conn_state_changed(eh)) {
             extern uint8_t usb_configured;
@@ -416,6 +422,12 @@ uint8_t zmk_usb_power_on(void);
 void zmk_rgb_thread(void) {
     k_sem_take(&thread_wait_sem, K_FOREVER);
     LOG_ERR("zmk_rgb_thread start!");
+    extern uint32_t aon_read_reg(void);
+    extern void keyboad_led_set_onoff(uint8_t led_state);
+    uint32_t aon_val = aon_read_reg();
+    if (keyboard_get_led_state().raw == 0 && (aon_val & 0x8000U)) {
+        keyboad_led_set_onoff((uint8_t)((aon_val >> 8) & 0x7FU));
+    }
     // if(aon_read_reg()==0xf1)
     if (aon_get_state(AON_STAET_RGB_TEST)) {
         zmk_rgb_test_start();

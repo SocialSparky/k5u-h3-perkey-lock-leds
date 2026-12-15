@@ -115,7 +115,10 @@ void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
     switch (status) {
     case USB_DC_SUSPEND: {
         if (usb_configured && zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB) {
-            led_backup_state = keyboard_get_led_state().raw;
+            uint8_t cur_led = keyboard_get_led_state().raw;
+            if (cur_led != 0) {
+                led_backup_state = cur_led;
+            }
             keyboad_led_set_onoff(0);
 #ifdef CONFIG_ENABLE_WIN_LOCK_INDICATOR
             winlock_led_onoff(0);
@@ -125,7 +128,11 @@ void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
 
     case USB_DC_RESUME: {
         if (usb_configured && zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB) {
-            keyboad_led_set_onoff(led_backup_state);
+            uint8_t restore = keyboard_get_led_state().raw;
+            if (restore == 0) {
+                restore = led_backup_state;
+            }
+            keyboad_led_set_onoff(restore);
         }
 #ifdef CONFIG_ENABLE_WIN_LOCK_INDICATOR
         winlock_led_set();
@@ -134,10 +141,17 @@ void usb_status_cb(enum usb_dc_status_code status, const uint8_t *params) {
 
     case USB_DC_CONFIGURED: {
         usb_configured = 1;
+        if (zmk_endpoints_selected().transport == ZMK_TRANSPORT_USB && led_backup_state != 0) {
+            keyboad_led_set_onoff(led_backup_state);
+        }
     } break;
     case USB_DC_RESET:
+        usb_configured = 0;
+        break;
     case USB_DC_DISCONNECTED:
         usb_configured = 0;
+        led_backup_state = 0;
+        break;
     default:
         break;
     }
