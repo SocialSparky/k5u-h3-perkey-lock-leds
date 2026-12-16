@@ -55,7 +55,32 @@ This is a Linux host behavior rather than a firmware issue:
 * Many modern wireless mice and charging docks (for example, the **Logitech G502 X LIGHTSPEED**, `046d:c098`) register as composite USB devices that include a secondary HID keyboard interface (`:1.1`) for onboard macro or media bindings.
 * When the Linux kernel enumerates that secondary keyboard interface, it broadcasts a host-wide `EV_LED` (`0x00`) reset across all attached keyboards, clearing the physical lock LEDs on the Keychron K5 Ultra while X11 keeps its logical lock state enabled.
 
-### Workaround (X11)
+### Quick Fix (Automated Script)
+
+If you prefer not to run the manual steps below, download and run [`fix-numlock-x11.sh`](fix-numlock-x11.sh) from the root of this repository on X11 desktops (run it as your normal desktop user—not with `sudo`; it prompts for `sudo` only when writing system files):
+
+1. **Install the universal X11 Num Lock auto-resync service (recommended first step):**
+   ```bash
+   curl -fsSL [https://raw.githubusercontent.com/SocialSparky/k5u-h3-perkey-lock-leds/main/fix-numlock-x11.sh](https://raw.githubusercontent.com/SocialSparky/k5u-h3-perkey-lock-leds/main/fix-numlock-x11.sh) -o fix-numlock-x11.sh
+   chmod +x fix-numlock-x11.sh
+   ./fix-numlock-x11.sh
+   ```
+   *(Alternatively, download `fix-numlock-x11.sh` directly from this repository page alongside `flash_k5u_h3.py`.)*
+
+2. **Optional — detect and unbind a specific conflicting USB peripheral:**
+   If a mouse dock or other composite USB device still causes repeated flickers or leaves an unused lock LED stuck off, re-run with `--detect-unbind` and follow the prompt to disconnect and reconnect only that device:
+   ```bash
+   ./fix-numlock-x11.sh --detect-unbind
+   ```
+
+3. **Remove everything installed by the script:**
+   ```bash
+   ./fix-numlock-x11.sh --uninstall
+   ```
+
+> **Note:** The script exits without making changes on Wayland sessions, since Wayland compositors manage keyboard lock states independently.
+
+### Manual Workaround (X11)
 
 #### 1. Unbind the Peripheral's Dummy Keyboard Interface (Optional)
 If your mouse or dock exposes an unused keyboard sub-interface (`bInterfaceNumber=="01"`), add a `udev` rule to unbind `usbhid` from that interface while keeping pointer tracking (`00`) and battery/charging (`02`) active. Replace `046d` and `c098` if your device has a different `ID` in `lsusb`:
